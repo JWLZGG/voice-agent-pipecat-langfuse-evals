@@ -1,3 +1,8 @@
+import mock_calendar
+from pipecat.services.llm_service import FunctionCallParams
+from pipecat.adapters.schemas.tools_schema import ToolsSchema
+from pipecat.adapters.schemas.function_schema import FunctionSchema
+from datetime import date
 from pipecat.processors.frame_processor import FrameProcessor, FrameDirection
 import asyncio
 import os
@@ -14,6 +19,37 @@ from pipecat.services.cartesia.tts import CartesiaTTSService
 from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransportParams
 
 load_dotenv()
+
+
+check_availability_schema = FunctionSchema(
+    name="check_availability",
+    description="List free appointment times on a given day.",
+    properties={"day": {"type": "string",
+                        "description": "Date in YYYY-MM-DD format"}},
+    required=["day"],
+)
+book_appointment_schema = FunctionSchema(
+    name="book_appointment",
+    description="Book a free slot. Only call after the caller confirmed day, time and name.",
+    properties={
+        "day": {"type": "string", "description": "YYYY-MM-DD"},
+        "time": {"type": "string", "description": "HH:MM, 24-hour"},
+        "name": {"type": "string", "description": "Caller's full name"},
+    },
+    required=["day", "time", "name"],
+)
+tools = ToolsSchema(
+    standard_tools=[check_availability_schema, book_appointment_schema])
+
+
+async def handle_check_availability(params: FunctionCallParams):
+    day = params.arguments["day"]
+    await params.result_callback({"day": day, "free_times": mock_calendar.check_availability(day)})
+
+
+async def handle_book_appointment(params: FunctionCallParams):
+    a = params.arguments
+    await params.result_callback(mock_calendar.book_appointment(a["day"], a["time"], a["name"]))
 
 
 class EnhancerPassthrough(FrameProcessor):
@@ -33,11 +69,16 @@ def make_transport(mode="mic"):
     raise NotImplementedError("file input comes in Step 3")
 
 
+TODAY = date.today().strftime("%A, %d %B %Y")
+
 SYSTEM = (
-    "You are the receptionist for a dental clinic in Berlin. "
-    "Help callers book, move or cancel appointments. "
+    f"You are the receptionist for a dental clinic in Berlin. Today is {TODAY}. "
+    "Help callers book appointments. "
+    "Always call check_availability before offering times; never invent availability. "
+    "Before booking, confirm the day, time and the caller's name. "
+    "Never say an appointment is booked unless book_appointment returned success. "
     "Keep replies to one or two short sentences. "
-    "Your output is spoken aloud: no lists, markdown or emoji."
+    "Your output is spoken aloud: no lists, markdown or emoji; say times naturally, like 'two pm'."
 )
 
 
@@ -50,7 +91,10 @@ async def main():
     tts = CartesiaTTSService(api_key=os.getenv("CARTESIA_API_KEY"),
                              voice_id=os.getenv("CARTESIA_VOICE_ID"))
 
-    context = LLMContext([{"role": "system", "content": SYSTEM}])
+    llm.register_function("check_availability", handle_check_availability)
+    llm.register_function("book_appointment", handle_book_appointment)
+
+    context = LLMContext([{"role": "system", "content": SYSTEM}], tools=tools)
     user_agg, assistant_agg = LLMContextAggregatorPair(context)
 
     enhancer = EnhancerPassthrough()
