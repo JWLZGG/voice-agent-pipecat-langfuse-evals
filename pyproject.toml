@@ -9,7 +9,7 @@ dependencies = [
     "aic-sdk>=2.0.0",
     "numpy<2.3",
     "pipdeptree>=2.30.0",
-    "pipecat-ai[local]",
+    "pipecat-ai[cartesia,deepgram,local,openai,silero]",
     "pyaudio>=0.2.14",
     "python-dotenv>=1.2.1",
     "sounddevice>=0.5.3",
