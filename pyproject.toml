@@ -8,8 +8,9 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "aic-sdk>=2.0.0",
     "numpy<2.3",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.2",
     "pipdeptree>=2.30.0",
-    "pipecat-ai[cartesia,deepgram,local,openai,silero]",
+    "pipecat-ai[cartesia,deepgram,local,openai,silero,tracing]",
     "pyaudio>=0.2.14",
     "python-dotenv>=1.2.1",
     "sounddevice>=0.5.3",

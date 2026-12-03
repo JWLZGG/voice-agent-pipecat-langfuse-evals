@@ -1,8 +1,10 @@
+from pipecat.utils.tracing.setup import setup_tracing
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 import mock_calendar
 from pipecat.services.llm_service import FunctionCallParams
 from pipecat.adapters.schemas.tools_schema import ToolsSchema
 from pipecat.adapters.schemas.function_schema import FunctionSchema
-from datetime import date
+from datetime import date, timedelta
 from pipecat.processors.frame_processor import FrameProcessor, FrameDirection
 import asyncio
 import os
@@ -21,13 +23,23 @@ from pipecat.transports.local.audio import LocalAudioTransport, LocalAudioTransp
 load_dotenv()
 
 
+if os.getenv("ENABLE_TRACING") == "true":
+    setup_tracing(
+        service_name="voice-booking-agent",
+        exporter=OTLPSpanExporter(),
+        console_export=True,
+    )
+
+
 check_availability_schema = FunctionSchema(
     name="check_availability",
     description="List free appointment times on a given day.",
-    properties={"day": {"type": "string",
-                        "description": "Date in YYYY-MM-DD format"}},
+    properties={
+        "day": {"type": "string", "description": "Date in YYYY-MM-DD format"}
+    },
     required=["day"],
 )
+
 book_appointment_schema = FunctionSchema(
     name="book_appointment",
     description="Book a free slot. Only call after the caller confirmed day, time and name.",
@@ -38,18 +50,26 @@ book_appointment_schema = FunctionSchema(
     },
     required=["day", "time", "name"],
 )
+
 tools = ToolsSchema(
-    standard_tools=[check_availability_schema, book_appointment_schema])
+    standard_tools=[check_availability_schema, book_appointment_schema]
+)
 
 
 async def handle_check_availability(params: FunctionCallParams):
     day = params.arguments["day"]
-    await params.result_callback({"day": day, "free_times": mock_calendar.check_availability(day)})
+    await params.result_callback(
+        {"day": day, "free_times": mock_calendar.check_availability(day)}
+    )
 
 
 async def handle_book_appointment(params: FunctionCallParams):
-    a = params.arguments
-    await params.result_callback(mock_calendar.book_appointment(a["day"], a["time"], a["name"]))
+    arguments = params.arguments
+    await params.result_callback(
+        mock_calendar.book_appointment(
+            arguments["day"], arguments["time"], arguments["name"]
+        )
+    )
 
 
 class EnhancerPassthrough(FrameProcessor):
@@ -65,11 +85,16 @@ def make_transport(mode="mic"):
         return LocalAudioTransport(LocalAudioTransportParams(
             audio_in_enabled=True,
             audio_out_enabled=True,
+            vad_analyzer=SileroVADAnalyzer(),
         ))
     raise NotImplementedError("file input comes in Step 3")
 
 
 TODAY = date.today().strftime("%A, %d %B %Y")
+UPCOMING = "; ".join(
+    (date.today() + timedelta(days=i)).strftime("%A %d %B = %Y-%m-%d")
+    for i in range(1, 15)
+)
 
 SYSTEM = (
     f"You are the receptionist for a dental clinic in Berlin. Today is {TODAY}. "
@@ -79,6 +104,7 @@ SYSTEM = (
     "Never say an appointment is booked unless book_appointment returned success. "
     "Keep replies to one or two short sentences. "
     "Your output is spoken aloud: no lists, markdown or emoji; say times naturally, like 'two pm'."
+    f" Upcoming dates: {UPCOMING}. Use this list to resolve phrases like 'next Tuesday'; never calculate dates yourself."
 )
 
 
@@ -86,10 +112,14 @@ async def main():
     transport = make_transport()
 
     stt = DeepgramSTTService(api_key=os.getenv("DEEPGRAM_API_KEY"))
-    llm = OpenAILLMService(api_key=os.getenv(
-        "OPENAI_API_KEY"), model="gpt-4o-mini")
-    tts = CartesiaTTSService(api_key=os.getenv("CARTESIA_API_KEY"),
-                             voice_id=os.getenv("CARTESIA_VOICE_ID"))
+    llm = OpenAILLMService(
+        api_key=os.getenv("OPENAI_API_KEY"),
+        model="gpt-4o-mini",
+    )
+    tts = CartesiaTTSService(
+        api_key=os.getenv("CARTESIA_API_KEY"),
+        voice_id=os.getenv("CARTESIA_VOICE_ID"),
+    )
 
     llm.register_function("check_availability", handle_check_availability)
     llm.register_function("book_appointment", handle_book_appointment)
@@ -101,7 +131,7 @@ async def main():
 
     pipeline = Pipeline([
         transport.input(),
-        enhancer,          # your passthrough / ai-coustics stage
+        enhancer,
         stt,
         user_agg,
         llm,
@@ -110,11 +140,16 @@ async def main():
         assistant_agg,
     ])
 
-    task = PipelineTask(pipeline, params=PipelineParams(
-        allow_interruptions=True,
-        enable_metrics=True,   # you'll want this for Langfuse in Step 3
-    ))
-    await PipelineRunner().run(task)
+    task = PipelineTask(
+        pipeline,
+        params=PipelineParams(
+            allow_interruptions=True,
+            enable_metrics=True,
+        ),
+        enable_tracing=True,
+        conversation_id="live-test",
+    )
+
 
 if __name__ == "__main__":
     asyncio.run(main())
