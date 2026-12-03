@@ -1,3 +1,4 @@
+import base64
 from pipecat.utils.tracing.setup import setup_tracing
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 import mock_calendar
@@ -24,11 +25,18 @@ load_dotenv()
 
 
 if os.getenv("ENABLE_TRACING") == "true":
-    setup_tracing(
-        service_name="voice-booking-agent",
-        exporter=OTLPSpanExporter(),
-        console_export=True,
+    auth = base64.b64encode(
+        f"{os.getenv('LANGFUSE_PUBLIC_KEY')}:{os.getenv('LANGFUSE_SECRET_KEY')}".encode()
+    ).decode()
+    exporter = OTLPSpanExporter(
+        endpoint=f"{os.getenv('LANGFUSE_HOST')}/api/public/otel/v1/traces",
+        headers={
+            "Authorization": f"Basic {auth}",
+            "x-langfuse-ingestion-version": "4",
+        },
     )
+    setup_tracing(service_name="voice-booking-agent",
+                  exporter=exporter, console_export=False)
 
 
 check_availability_schema = FunctionSchema(
@@ -149,6 +157,7 @@ async def main():
         enable_tracing=True,
         conversation_id="live-test",
     )
+    await PipelineRunner().run(task)
 
 
 if __name__ == "__main__":
