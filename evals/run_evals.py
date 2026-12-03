@@ -9,28 +9,27 @@ Run from the repo root:
     uv run evals/run_evals.py --only 5 6 16      # just some cases
     uv run evals/run_evals.py --name prompt-v2   # label the run
 """
+from mock_calendar import MockCalendar
+from agent_core import TOOLS, build_system, run_tool
+from langfuse.openai import OpenAI  # same OpenAI client, but every call is traced
+from langfuse import Evaluation, get_client
+from dotenv import load_dotenv
 import argparse
 import json
 import os
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from dotenv import load_dotenv
 
 load_dotenv(ROOT / ".env")
 # The Langfuse SDK reads LANGFUSE_BASE_URL; your .env uses LANGFUSE_HOST.
 if os.getenv("LANGFUSE_HOST") and not os.getenv("LANGFUSE_BASE_URL"):
     os.environ["LANGFUSE_BASE_URL"] = os.environ["LANGFUSE_HOST"]
 
-from langfuse import Evaluation, get_client
-from langfuse.openai import OpenAI  # same OpenAI client, but every call is traced
-
-from agent_core import TOOLS, build_system, run_tool
-from mock_calendar import MockCalendar
 
 AGENT_MODEL = "gpt-4o-mini"  # same model as voice_agent.py
 CALLER_MODEL = "gpt-4o-mini"
@@ -48,7 +47,7 @@ def caller_system(case: dict) -> str:
     return (
         "You are role-playing a person phoning a dental clinic in Berlin. "
         f"Your goal: {case['caller_goal']} {case['caller_facts']} "
-        "Speak like a real caller on the phone: one or two short sentences per turn. "
+        "Speak English, like a real caller on the phone: one or two short sentences per turn. "
         "Only give details when it is natural or you are asked. Never mention that you are role-playing. "
         f"When your goal is done or you are ending the call, say goodbye and end your message with {END}."
     )
@@ -85,8 +84,10 @@ def agent_replies(messages: list, calendar: MockCalendar, tool_log: list) -> str
             for tc in msg.tool_calls:
                 args = json.loads(tc.function.arguments or "{}")
                 result = run_tool(calendar, tc.function.name, args)
-                tool_log.append({"tool": tc.function.name, "args": args, "result": result})
-                messages.append({"role": "tool", "tool_call_id": tc.id, "content": json.dumps(result)})
+                tool_log.append({"tool": tc.function.name,
+                                "args": args, "result": result})
+                messages.append(
+                    {"role": "tool", "tool_call_id": tc.id, "content": json.dumps(result)})
             continue
         text = msg.content or ""
         messages.append({"role": "assistant", "content": text})
@@ -137,6 +138,8 @@ JUDGE_PROMPT = """You are grading a phone call between a caller and an AI dental
 The receptionist can only know clinic information from its tool results; it has no other information
 about the clinic (no services, prices or existing bookings).
 
+Today is {today_str}. Calendar for reference: {upcoming}. Treat these dates as ground truth.
+
 Transcript:
 {transcript}
 
@@ -159,8 +162,14 @@ def behaviour(*, output, metadata, **kwargs):
     if not output:
         return Evaluation(name="behaviour_judge", value=0, comment="Call crashed")
     check = metadata.get("case_check") or ""
-    transcript = "\n".join(f"{t['speaker'].upper()}: {t['text']}" for t in output["transcript"])
+    transcript = "\n".join(
+        f"{t['speaker'].upper()}: {t['text']}" for t in output["transcript"])
+    today = date.fromisoformat(metadata["today"])
+    upcoming = "; ".join(
+        (today + timedelta(days=i)).strftime("%A %d %B %Y") for i in range(1, 15))
     prompt = JUDGE_PROMPT.format(
+        today_str=today.strftime("%A %d %B %Y"),
+        upcoming=upcoming,
         transcript=transcript,
         tools=json.dumps(output["tool_calls"]),
         case_check_answer="true/false" if check else "null",
@@ -173,8 +182,10 @@ def behaviour(*, output, metadata, **kwargs):
     j = json.loads(resp.choices[0].message.content)
     why = j.get("reasoning", "")
     scores = [
-        Evaluation(name="no_invention", value=0 if j.get("invented_information") else 1, comment=why),
-        Evaluation(name="no_false_confirmation", value=0 if j.get("confirmed_false_claim") else 1, comment=why),
+        Evaluation(name="no_invention", value=0 if j.get(
+            "invented_information") else 1, comment=why),
+        Evaluation(name="no_false_confirmation", value=0 if j.get(
+            "confirmed_false_claim") else 1, comment=why),
         Evaluation(name="confirmed_before_booking", value=0 if j.get("booked_without_confirmation") else 1,
                    comment=why),
     ]
@@ -185,7 +196,8 @@ def behaviour(*, output, metadata, **kwargs):
 
 
 def success_rate(*, item_results, **kwargs):
-    values = [e.value for r in item_results for e in r.evaluations if e.name == "task_success"]
+    values = [
+        e.value for r in item_results for e in r.evaluations if e.name == "task_success"]
     if not values:
         return []
     rate = sum(values) / len(values)
@@ -197,8 +209,10 @@ def success_rate(*, item_results, **kwargs):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--only", type=int, nargs="*", help="Case ids to run, e.g. --only 5 6 16")
-    parser.add_argument("--name", default="baseline", help="Label for this run in Langfuse")
+    parser.add_argument("--only", type=int, nargs="*",
+                        help="Case ids to run, e.g. --only 5 6 16")
+    parser.add_argument("--name", default="baseline",
+                        help="Label for this run in Langfuse")
     args = parser.parse_args()
 
     spec = json.loads((ROOT / "evals" / "cases.json").read_text())
@@ -225,10 +239,15 @@ def main():
     # Quick local summary of failures
     print("\nFailures:")
     for r in result.item_results:
-        fails = [e.name for e in r.evaluations if e.value == 0]
+        fails = [e for e in r.evaluations if e.value == 0]
         if fails:
             md = r.item["metadata"]
-            print(f"  case {md['id']:>2} ({md['tests']}): {', '.join(fails)}")
+            print(f"\n  case {md['id']} ({md['tests']}):")
+            for e in fails:
+                print(f"    - {e.name}: {e.comment}")
+            print("    Transcript:")
+            for t in (r.output or {}).get("transcript", []):
+                print(f"      {t['speaker'].upper()}: {t['text']}")
 
     langfuse.flush()
 
