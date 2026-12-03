@@ -13,7 +13,8 @@ class MockCalendar:
         self.today = today or date.today()
         self.verbose = verbose
         # day -> {time: None if free, else patient name}
-        self.slots = {day: {t: None for t in OPEN_TIMES} for day in self._next_weekdays()}
+        self.slots = {day: {t: None for t in OPEN_TIMES}
+                      for day in self._next_weekdays()}
         # Pre-book some slots so the agent has to handle "that's taken"
         for day in list(self.slots)[:3]:
             self.slots[day]["10:00"] = "existing patient"
@@ -34,6 +35,8 @@ class MockCalendar:
         return [t for t, who in self.slots[day].items() if who is None]
 
     def book_appointment(self, day: str, time: str, name: str) -> dict:
+        if len(name.split()) < 2:
+            return {"success": False, "reason": "Need the caller's full name (first and last). Ask for it."}
         if day not in self.slots or time not in self.slots[day]:
             return {"success": False, "reason": "No such slot."}
         if self.slots[day][time] is not None:
