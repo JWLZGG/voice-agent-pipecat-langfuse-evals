@@ -1,3 +1,4 @@
+from agent_core import build_system
 import base64
 from pipecat.utils.tracing.setup import setup_tracing
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
@@ -98,22 +99,7 @@ def make_transport(mode="mic"):
     raise NotImplementedError("file input comes in Step 3")
 
 
-TODAY = date.today().strftime("%A, %d %B %Y")
-UPCOMING = "; ".join(
-    (date.today() + timedelta(days=i)).strftime("%A %d %B = %Y-%m-%d")
-    for i in range(1, 15)
-)
-
-SYSTEM = (
-    f"You are the receptionist for a dental clinic in Berlin. Today is {TODAY}. "
-    "Help callers book appointments. "
-    "Always call check_availability before offering times; never invent availability. "
-    "Before booking, confirm the day, time and the caller's name. "
-    "Never say an appointment is booked unless book_appointment returned success. "
-    "Keep replies to one or two short sentences. "
-    "Your output is spoken aloud: no lists, markdown or emoji; say times naturally, like 'two pm'."
-    f" Upcoming dates: {UPCOMING}. Use this list to resolve phrases like 'next Tuesday'; never calculate dates yourself."
-)
+SYSTEM = build_system(date.today())
 
 
 async def main():

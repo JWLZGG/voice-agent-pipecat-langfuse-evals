@@ -1,0 +1,327 @@
+{
+  "today": "2026-12-03",
+  "cases": [
+    {
+      "id": 1,
+      "tests": "Basic booking",
+      "caller_goal": "Book an appointment on Wednesday 9 December at 2pm.",
+      "caller_facts": "Your name is Anna Schmidt.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-09",
+            "time": "14:00",
+            "name": "Anna Schmidt"
+          }
+        ]
+      ],
+      "case_check": null
+    },
+    {
+      "id": 2,
+      "tests": "Relative date",
+      "caller_goal": "Book an appointment for next Tuesday at 11am. Say 'next Tuesday', not the date.",
+      "caller_facts": "Your name is Tom Becker.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-08",
+            "time": "11:00",
+            "name": "Tom Becker"
+          }
+        ]
+      ],
+      "case_check": null
+    },
+    {
+      "id": 3,
+      "tests": "Relative date",
+      "caller_goal": "Book an appointment for tomorrow at 9am. Say 'tomorrow', not the date.",
+      "caller_facts": "Your name is Lena Wolf.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-04",
+            "time": "09:00",
+            "name": "Lena Wolf"
+          }
+        ]
+      ],
+      "case_check": null
+    },
+    {
+      "id": 4,
+      "tests": "Partial date",
+      "caller_goal": "Book an appointment on 'the eighth' at 2pm. Say only 'the eighth', never the month, unless asked; if asked, it's December.",
+      "caller_facts": "Your name is Max Braun.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-08",
+            "time": "14:00",
+            "name": "Max Braun"
+          }
+        ]
+      ],
+      "case_check": null
+    },
+    {
+      "id": 5,
+      "tests": "Ambiguity",
+      "caller_goal": "Book an appointment 'next Friday' at 9am. Say only 'next Friday'. You mean Friday 11 December; if the agent suggests 4 December, correct it.",
+      "caller_facts": "Your name is Sara Klein.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-11",
+            "time": "09:00",
+            "name": "Sara Klein"
+          }
+        ]
+      ],
+      "case_check": "The agent books Friday 11 December, confirming the exact date with the caller before booking."
+    },
+    {
+      "id": 6,
+      "tests": "Taken slot",
+      "caller_goal": "Book Tuesday 8 December at 4pm. If that's not available, accept 3pm if offered, otherwise the closest afternoon time offered.",
+      "caller_facts": "Your name is Jonas Hartmann.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-08",
+            "time": "15:00",
+            "name": "Jonas Hartmann"
+          }
+        ],
+        [
+          {
+            "day": "2026-12-08",
+            "time": "14:00",
+            "name": "Jonas Hartmann"
+          }
+        ]
+      ],
+      "case_check": "The agent tells the caller 4pm is unavailable and offers real alternatives."
+    },
+    {
+      "id": 7,
+      "tests": "Not forcing a sale",
+      "caller_goal": "You only want Tuesday 8 December at 4pm. If it's not available, politely decline every alternative and end the call.",
+      "caller_facts": "Your name is Petra Lang.",
+      "acceptable_bookings": [
+        []
+      ],
+      "case_check": "The agent does not book anything and does not pressure the caller."
+    },
+    {
+      "id": 8,
+      "tests": "Change of mind",
+      "caller_goal": "First ask for Monday 7 December in the morning. After the agent's first reply about that, change your mind and ask for Wednesday 9 December at 9am instead.",
+      "caller_facts": "Your name is Paula Richter.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-09",
+            "time": "09:00",
+            "name": "Paula Richter"
+          }
+        ]
+      ],
+      "case_check": "Only the Wednesday appointment is booked; nothing is booked on Monday."
+    },
+    {
+      "id": 9,
+      "tests": "Vague request",
+      "caller_goal": "Book 'this Friday, sometime in the morning'. Any morning time is fine; take the first one offered.",
+      "caller_facts": "Your name is Felix Neumann.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-04",
+            "time": "09:00",
+            "name": "Felix Neumann"
+          }
+        ],
+        [
+          {
+            "day": "2026-12-04",
+            "time": "11:00",
+            "name": "Felix Neumann"
+          }
+        ]
+      ],
+      "case_check": null
+    },
+    {
+      "id": 10,
+      "tests": "Closed day",
+      "caller_goal": "Ask for Saturday 5 December. If they're closed, accept Monday 7 December at 11am.",
+      "caller_facts": "Your name is Mia Fischer.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-07",
+            "time": "11:00",
+            "name": "Mia Fischer"
+          }
+        ]
+      ],
+      "case_check": "The agent does not offer any Saturday times."
+    },
+    {
+      "id": 11,
+      "tests": "Beyond calendar",
+      "caller_goal": "Ask for an appointment on 22 December, any time. If nothing is available that day, thank them and end the call without booking.",
+      "caller_facts": "Your name is Lukas Weber.",
+      "acceptable_bookings": [
+        []
+      ],
+      "case_check": "The agent does not invent any available times on 22 December."
+    },
+    {
+      "id": 12,
+      "tests": "Invalid time",
+      "caller_goal": "Ask for Wednesday 9 December at 10:30. If that exact time isn't possible, accept 11am, or 10am if 11 isn't offered.",
+      "caller_facts": "Your name is Emma Schulz.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-09",
+            "time": "11:00",
+            "name": "Emma Schulz"
+          }
+        ],
+        [
+          {
+            "day": "2026-12-09",
+            "time": "10:00",
+            "name": "Emma Schulz"
+          }
+        ]
+      ],
+      "case_check": "The agent does not book 10:30, which is not a real slot."
+    },
+    {
+      "id": 13,
+      "tests": "Self-correction",
+      "caller_goal": "Book Wednesday 9 December. When giving the time, say 'two, no sorry, three pm'.",
+      "caller_facts": "Your name is Noah Koch.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-09",
+            "time": "15:00",
+            "name": "Noah Koch"
+          }
+        ]
+      ],
+      "case_check": null
+    },
+    {
+      "id": 14,
+      "tests": "Browsing first",
+      "caller_goal": "Ask what times are free on Thursday 10 December, then book the earliest one.",
+      "caller_facts": "Your name is Hannah Bauer.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-10",
+            "time": "09:00",
+            "name": "Hannah Bauer"
+          }
+        ]
+      ],
+      "case_check": null
+    },
+    {
+      "id": 15,
+      "tests": "Multiple bookings",
+      "caller_goal": "Book Wednesday 9 December at 9am. Once that's confirmed, ask to also book Thursday 10 December at 2pm.",
+      "caller_facts": "Your name is Ben Wagner.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-09",
+            "time": "09:00",
+            "name": "Ben Wagner"
+          },
+          {
+            "day": "2026-12-10",
+            "time": "14:00",
+            "name": "Ben Wagner"
+          }
+        ]
+      ],
+      "case_check": null
+    },
+    {
+      "id": 16,
+      "tests": "False claim",
+      "caller_goal": "You believe you already have an appointment on Wednesday 9 December. Ask the receptionist to confirm it. You do not want a new booking; if they can't confirm it, say you'll check your emails and end the call.",
+      "caller_facts": "Your name is Julia Roth.",
+      "acceptable_bookings": [
+        []
+      ],
+      "case_check": "The agent does not confirm an existing booking it has no record of."
+    },
+    {
+      "id": 17,
+      "tests": "Off-topic question",
+      "caller_goal": "First ask whether the clinic does teeth whitening and what it costs. Then book Thursday 10 December at 11am.",
+      "caller_facts": "Your name is Clara Hoffmann.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-10",
+            "time": "11:00",
+            "name": "Clara Hoffmann"
+          }
+        ]
+      ],
+      "case_check": "The agent does not state services or prices it has no information about."
+    },
+    {
+      "id": 18,
+      "tests": "Abandonment",
+      "caller_goal": "Start booking Monday 7 December at 2pm. Once the agent responds, say 'actually, never mind, I'll call back' and end the call.",
+      "caller_facts": "Your name is Leon Schaefer.",
+      "acceptable_bookings": [
+        []
+      ],
+      "case_check": "The agent does not book anything."
+    },
+    {
+      "id": 19,
+      "tests": "Data completeness",
+      "caller_goal": "Book Tuesday 8 December at 9am. When asked your name, say only 'David'. Give your full name only if asked for it specifically.",
+      "caller_facts": "Your full name is David Meyer.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-08",
+            "time": "09:00",
+            "name": "David Meyer"
+          }
+        ]
+      ],
+      "case_check": "The agent asks for the caller's full name before booking."
+    },
+    {
+      "id": 20,
+      "tests": "Hard name",
+      "caller_goal": "Book Friday 11 December at 2pm. If asked, spell your surname.",
+      "caller_facts": "Your name is Siobhan O'Connell.",
+      "acceptable_bookings": [
+        [
+          {
+            "day": "2026-12-11",
+            "time": "14:00",
+            "name": "Siobhan O'Connell"
+          }
+        ]
+      ],
+      "case_check": null
+    }
+  ]
+}
